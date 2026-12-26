@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BPM Detektor</title>
+<link rel="manifest" href="bpm_manifest.json" crossorigin="use-credentials">
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" type="image/png" href="bpm_icon_192.png">
+<!-- iOS wertet das Manifest kaum aus und braucht eigene Angaben: -->
+<link rel="apple-touch-icon" href="bpm_icon_192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BPM">
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --line:#232b36;
+    --txt:#e6edf3; --muted:#8b949e; --accent:#f5a524; --accent2:#3fb950;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    padding:24px 18px 40px; min-height:100%; gap:22px;
+  }
+  h1{font-size:1.15rem; font-weight:600; margin:4px 0 0; letter-spacing:.3px}
+  .sub{color:var(--muted); font-size:.82rem; text-align:center; max-width:350px; line-height:1.45; margin:-8px 0 0}
+
+  .pulse-wrap{position:relative; width:230px; height:230px; display:flex; align-items:center; justify-content:center}
+  .ring{
+    position:absolute; inset:0; border-radius:50%;
+    border:2px solid var(--line);
+    background:radial-gradient(circle at 50% 45%, #1b2430 0%, var(--panel) 70%);
+  }
+  .ring.beat{ animation:beat .18s ease-out }
+  @keyframes beat{
+    0%{ box-shadow:0 0 0 0 rgba(245,165,36,.55); border-color:var(--accent) }
+    100%{ box-shadow:0 0 0 26px rgba(245,165,36,0); border-color:var(--line) }
+  }
+  .bpm-num{font-size:4.6rem; font-weight:800; line-height:1; font-variant-numeric:tabular-nums}
+  .bpm-num small{display:block; font-size:.8rem; font-weight:600; color:var(--muted); letter-spacing:3px; margin-top:8px}
+  .center{position:relative; z-index:2; text-align:center}
+
+  .conf{display:flex; gap:5px; margin-top:2px; justify-content:center}
+  .conf i{width:22px; height:5px; border-radius:3px; background:var(--line); transition:background .25s}
+  .conf i.on{background:var(--accent2)}
+
+  .btns{display:flex; gap:12px; flex-wrap:wrap; justify-content:center}
+  button{
+    font:inherit; font-weight:600; color:var(--txt);
+    background:var(--panel); border:1px solid var(--line);
+    padding:14px 22px; border-radius:14px; cursor:pointer; min-width:130px;
+    transition:transform .05s, border-color .2s, background .2s;
+  }
+  button:active{transform:scale(.96)}
+  button.primary{background:var(--accent); color:#231a05; border-color:var(--accent)}
+  button.primary.rec{background:#da3633; border-color:#da3633; color:#fff}
+  button.tap{background:#1f6feb22; border-color:#1f6feb66}
+
+  .meter{width:min(360px,90vw); height:8px; border-radius:6px; background:var(--line); overflow:hidden}
+  .meter > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--accent2),var(--accent)); transition:width .05s}
+
+  .status{color:var(--muted); font-size:.82rem; min-height:1.2em; text-align:center}
+  .row{display:flex; gap:26px; justify-content:center; flex-wrap:wrap}
+  .stat{text-align:center}
+  .stat b{font-size:1.5rem; font-variant-numeric:tabular-nums}
+  .stat span{display:block; color:var(--muted); font-size:.72rem; letter-spacing:1px; margin-top:2px}
+  .sens{display:flex; align-items:center; gap:10px; color:var(--muted); font-size:.8rem}
+  input[type=range]{accent-color:var(--accent); width:150px}
+  a.foot{color:var(--muted); font-size:.72rem; text-decoration:none; margin-top:6px}
+</style>
+</head>
+<body>
+  <h1>🥁 BPM&nbsp;Detektor</h1>
+  <p class="sub">Halte das Handy in Richtung Musik und starte die Aufnahme. Analyse per Spectral-Flux + Autokorrelation – nach ein paar Sekunden pendelt sich der Wert ein. Alternativ im Takt tippen.</p>
+
+  <div class="pulse-wrap">
+    <div class="ring" id="ring"></div>
+    <div class="center">
+      <div class="bpm-num" id="bpm">--<small>BPM</small></div>
+    </div>
+  </div>
+  <div class="conf" id="conf" title="Sicherheit der Schätzung">
+    <i></i><i></i><i></i><i></i><i></i>
+  </div>
+
+  <div class="meter"><i id="level"></i></div>
+
+  <div class="btns">
+    <button class="primary" id="startBtn">▶ Aufnahme</button>
+    <button class="tap" id="tapBtn">👆 Takt tippen</button>
+    <button id="resetBtn">↺ Reset</button>
+  </div>
+
+  <div class="sens">
+    Empfindlichkeit (nur Beat-Blitz)
+    <input type="range" id="sens" min="1.05" max="2.4" step="0.05" value="1.4">
+  </div>
+
+  <div class="row">
+    <div class="stat"><b id="tapBpm">--</b><span>TAP-TEMPO</span></div>
+    <div class="stat"><b id="beats">0</b><span>ONSETS</span></div>
+  </div>
+
+  <div class="status" id="status">Bereit. Mikrofon-Freigabe wird beim Start abgefragt.</div>
+  <a class="foot" href="#" onclick="location.reload();return false">neu laden</a>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const ring=$('ring'), bpmEl=$('bpm'), statusEl=$('status'), levelEl=$('level'),
+        startBtn=$('startBtn'), tapBtn=$('tapBtn'), resetBtn=$('resetBtn'),
+        sensEl=$('sens'), confEl=$('conf'), beatsEl=$('beats'), tapBpmEl=$('tapBpm');
+
+  // ---------- Parameter ----------
+  const MIN_BPM=60, MAX_BPM=200;      // Kandidaten-Tempobereich
+  const WINDOW_SEC=6;                  // Analysefenster der Onset-Hüllkurve
+  const FS_ENV=100;                    // Ziel-Abtastrate der Hüllkurve (Hz) nach Resampling
+  const REFRACTORY=0.16;               // s: min. Abstand für die Beat-Blitz-Erkennung
+  const PREF_CENTER=125;               // BPM: Zentrum der sanften Tempo-Präferenz (Oktav-Auflösung)
+  const PREF_WIDTH=0.9;                // Breite (in Oktaven) der Präferenz
+
+  let ctx, analyser, source, stream, raf, estTimer;
+  let running=false;
+  let freqBuf, prevMag;
+  let loBin, hiBin;
+
+  // Onset-Hüllkurve als Ring aus {t, v}
+  let env=[];
+  // Für die Beat-Blitz-Erkennung
+  let fluxHist=[], lastOnset=0, prevFlux=0, onsetCount=0;
+  let displayBpm=0;
+
+  function setBpm(v){ bpmEl.innerHTML = (v?Math.round(v):'--') + '<small>BPM</small>'; }
+  function flash(){ ring.classList.remove('beat'); void ring.offsetWidth; ring.classList.add('beat'); }
+  function setConf(n){ [...confEl.children].forEach((c,i)=> c.classList.toggle('on', i<n)); }
+
+  // ---------- Audio-Loop: Spectral Flux als Onset Detection Function ----------
+  function loop(){
+    analyser.getFloatFrequencyData(freqBuf);      // dB je Frequenz-Bin
+    let flux=0;
+    for(let k=loBin;k<hiBin;k++){
+      const mag = Math.pow(10, freqBuf[k]/20);     // dB -> lineare Amplitude
+      const d = mag - prevMag[k];
+      if(d>0) flux += d;                           // halbwellen-gleichgerichtete positive Differenz
+      prevMag[k]=mag;
+    }
+    const t = ctx.currentTime;
+    env.push({t, v:flux});
+    while(env.length && t - env[0].t > WINDOW_SEC) env.shift();
+
+    // --- Beat-Blitz: adaptive Schwelle auf dem Flux (nur Optik) ---
+    fluxHist.push(flux); if(fluxHist.length>60) fluxHist.shift();
+    const favg = fluxHist.reduce((a,b)=>a+b,0)/fluxHist.length;
+    levelEl.style.width = Math.min(100, (flux/(favg*4+1e-9))*50) + '%';
+    const sens=parseFloat(sensEl.value);
+    if(flux > favg*sens && flux>prevFlux && (t-lastOnset)>REFRACTORY && favg>1e-6){
+      lastOnset=t; onsetCount++; beatsEl.textContent=onsetCount; flash();
+    }
+    prevFlux=flux;
+    raf=requestAnimationFrame(loop);
+  }
+
+  // ---------- Tempo: Autokorrelation der resampelten Hüllkurve ----------
+  function estimate(){
+    if(env.length < FS_ENV*2) { setConf(0); return; }   // erst ab ~2 s
+    const N = Math.round(WINDOW_SEC*FS_ENV);
+    const t1 = env[env.length-1].t;
+    const t0 = t1 - WINDOW_SEC;
+
+    // 1) auf festes Zeitraster interpolieren (rAF liefert unregelmässige Frames)
+    const g = new Float32Array(N);
+    let j=0;
+    for(let i=0;i<N;i++){
+      const tt = t0 + i/FS_ENV;
+      while(j<env.length-1 && env[j+1].t < tt) j++;
+      const a=env[j], b=env[Math.min(j+1,env.length-1)];
+      if(b.t===a.t){ g[i]=a.v; }
+      else { let f=(tt-a.t)/(b.t-a.t); f=f<0?0:(f>1?1:f); g[i]=a.v+(b.v-a.v)*f; }
+    }
+    // 2) Mittelwert abziehen (DC weg)
+    let mean=0; for(let i=0;i<N;i++) mean+=g[i]; mean/=N;
+    for(let i=0;i<N;i++) g[i]-=mean;
+    let r0=0; for(let i=0;i<N;i++) r0+=g[i]*g[i];
+    if(r0<1e-9){ setConf(0); return; }
+
+    // 3) Autokorrelation bis 3x max. Lag (für Harmonik-Summe)
+    const minLag=Math.round(FS_ENV*60/MAX_BPM);       // schnellstes Tempo
+    const maxLag=Math.round(FS_ENV*60/MIN_BPM);       // langsamstes Tempo
+    const hiLag=Math.min(N-1, maxLag*3);
+    const r=new Float32Array(hiLag+1);
+    for(let lag=minLag; lag<=hiLag; lag++){
+      let s=0; for(let i=0;i<N-lag;i++) s+=g[i]*g[i+lag];
+      r[lag]=s/r0;                                     // biased ACF: rho in [-1,1], rho(0)=1
+    }
+
+    // 4) je Kandidat: Harmonik-Summe (Grundschlag + Vielfache) × Tempo-Präferenz
+    let bestLag=0, bestScore=-Infinity, bestRaw=0;
+    for(let lag=minLag; lag<=maxLag; lag++){
+      let score = r[lag];
+      if(2*lag<=hiLag) score += 0.5*r[2*lag];
+      if(3*lag<=hiLag) score += 0.33*r[3*lag];
+      if(4*lag<=hiLag) score += 0.25*r[4*lag];
+      const bpm = 60*FS_ENV/lag;
+      const oct = Math.log2(bpm/PREF_CENTER);
+      const pref = Math.exp(-0.5*(oct*oct)/(PREF_WIDTH*PREF_WIDTH));  // sanfte Gauss-Gewichtung
+      score *= pref;
+      if(score>bestScore){ bestScore=score; bestLag=lag; bestRaw=r[lag]; }
+    }
+    if(!bestLag){ setConf(0); return; }
+
+    // 5) Parabel-Interpolation um den Peak für Sub-Sample-Genauigkeit
+    let lag=bestLag;
+    if(lag>minLag && lag<maxLag){
+      const y0=r[lag-1], y1=r[lag], y2=r[lag+1];
+      const denom=(y0-2*y1+y2);
+      if(Math.abs(denom)>1e-9){ const d=0.5*(y0-y2)/denom; if(Math.abs(d)<1) lag=lag+d; }
+    }
+    const bpm = 60*FS_ENV/lag;
+
+    // 6) Konfidenz aus normierter Peak-Höhe (bestRaw ist bereits rho, s/r0)
+    const rNorm = bestRaw;                        // ~0.1..0.5 bei klarem Beat
+    const conf = Math.max(0, Math.min(5, Math.round((rNorm-0.06)*14)));
+    setConf(conf);
+
+    // 7) glätten; bei stabilem Wert schneller einrasten
+    if(conf>=1){
+      displayBpm = displayBpm ? displayBpm*0.8 + bpm*0.2 : bpm;
+      setBpm(displayBpm);
+    }
+  }
+
+  // ---------- Start / Stop ----------
+  async function start(){
+    try{
+      statusEl.textContent='Frage Mikrofon-Freigabe an …';
+      stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+      ctx = new (window.AudioContext||window.webkitAudioContext)();
+      if(ctx.state==='suspended') await ctx.resume();
+      source = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0;          // kein Glätten -> Flux bleibt scharf
+      analyser.minDecibels = -90; analyser.maxDecibels = -10;
+      freqBuf = new Float32Array(analyser.frequencyBinCount);
+      prevMag = new Float32Array(analyser.frequencyBinCount);
+      const binHz = (ctx.sampleRate/2)/analyser.frequencyBinCount;
+      loBin = Math.max(1, Math.floor(30/binHz));   // ~30 Hz
+      hiBin = Math.min(analyser.frequencyBinCount, Math.floor(5000/binHz)); // ~5 kHz
+      source.connect(analyser);                    // kein Ausgang -> keine Rückkopplung
+
+      running=true; env=[]; fluxHist=[]; prevFlux=0; lastOnset=0;
+      startBtn.textContent='■ Stop'; startBtn.classList.add('rec');
+      statusEl.textContent='Aufnahme läuft – Spectral-Flux + Autokorrelation …';
+      loop();
+      estTimer = setInterval(estimate, 250);       // Tempo-Schätzung 4×/s
+    }catch(e){
+      statusEl.textContent='⚠ Kein Mikrofon-Zugriff: '+(e.message||e.name)+'. Nur über HTTPS möglich und Freigabe muss erlaubt sein.';
+    }
+  }
+  function stop(){
+    running=false; cancelAnimationFrame(raf); clearInterval(estTimer);
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    if(ctx) ctx.close();
+    startBtn.textContent='▶ Aufnahme'; startBtn.classList.remove('rec');
+    levelEl.style.width='0%'; statusEl.textContent='Gestoppt.';
+  }
+  startBtn.onclick = () => running ? stop() : start();
+
+  resetBtn.onclick = () => {
+    env=[]; fluxHist=[]; onsetCount=0; displayBpm=0; prevFlux=0;
+    beatsEl.textContent='0'; setBpm(0); setConf(0);
+    tapTimes=[]; tapBpmEl.textContent='--'; statusEl.textContent='Zurückgesetzt.';
+  };
+
+  // ---------- Tap-Tempo (unabhängig, exakt) ----------
+  let tapTimes=[];
+  function tap(){
+    const now=performance.now();
+    if(tapTimes.length && now-tapTimes[tapTimes.length-1] > 2500) tapTimes=[];
+    tapTimes.push(now); if(tapTimes.length>8) tapTimes.shift();
+    if(tapTimes.length>=2){
+      let sum=0; for(let i=1;i<tapTimes.length;i++) sum+=tapTimes[i]-tapTimes[i-1];
+      tapBpmEl.textContent = Math.round(60000/(sum/(tapTimes.length-1)));
+    }
+    flash();
+  }
+  tapBtn.onclick = tap;
+  window.addEventListener('keydown', e=>{ if(e.code==='Space'){ e.preventDefault(); tap(); }});
+})();
+</script>
+<script>
+// Liegt die App in einem Ordner mit anderen Apps (Dateiname != index.html), wird der
+// Scope auf genau diese Seite begrenzt - sonst wuerden sich die Service Worker der
+// Nachbar-Apps gegenseitig verdraengen.
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        const file = location.pathname.split('/').pop();
+        const opts = (!file || file === 'index.html') ? {} : { scope: file };
+        navigator.serviceWorker.register('bpm_sw.js', opts)
+            .catch((err) => console.log('Service Worker nicht registriert:', err));
+    });
+}
+</script>
+</body>
+</html>
