@@ -116,16 +116,16 @@ footer {
   <section class="hero">
     <h1>🥁 Entstehung: BPM Detektor</h1>
     <p class="sub">Live-Tempoerkennung per Mikrofon (Spectral Flux + Autokorrelation) als Offline-PWA</p>
-    <p>Rekonstruierter Entwicklungsverlauf aus den Projektnotizen und Chat-Archiven (Juli 2026). Reine Hosting-Details wurden herausgefiltert.</p>
+    <p>Rekonstruierter Entwicklungsverlauf aus Projektnotizen und originalen Claude-Code-Logs vom 15. Juli 2026. Private Server-Adressen und Hosting-Schritte wurden herausgefiltert.</p>
   </section>
 
   <section id="timeline">
 <div class="day-sep"><div class="day-pill">📅 Juli 2026</div><div class="day-sub">Idee &amp; erster Prototyp im Browser</div></div>
 <div class="msg-status"><span class="st-ico">🧭</span><span class="st-txt"><strong>Auslöser:</strong> Bei der Bandprobe und beim Musikhören schnell das genaue Tempo (BPM) eines Songs bestimmen — direkt auf dem Handy, ohne App-Store-Installation, ohne Werbung und ohne Cloud-Upload des Mikrofonsignals.</span></div>
 <article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span></div><div class="msg-body"><p>Aufbau als eigenständige Single-File-Web-App mit der <strong>Web Audio API</strong>:</p><ul><li><strong>Spectral-Flux-Onset-Erkennung</strong> im Browser (Echtzeit-FFT auf dem Mikrofon-Stream, komplett lokal auf dem Gerät).</li><li><strong>Autokorrelation</strong> über das Onset-Signal zur robusten BPM-Schätzung inkl. visueller Puls-Anzeige.</li><li><strong>Tap-Tempo</strong> als direkte Alternative für leise Umgebungen oder zum schnellen Gegenchecken.</li></ul></div></article>
-<div class="day-sep"><div class="day-pill">📅 15. Juli 2026</div><div class="day-sub">Umbau zur installierbaren Offline-PWA</div></div>
-<div class="msg-status"><span class="st-ico">🧭</span><span class="st-txt"><strong>PWA-Meilenstein:</strong> Zusammen mit dem Einmaleins-Battle und dem Ernährungs-Teller wurde der BPM Detektor am 15.07.2026 zu einer vollwertigen, offline lauffähigen Progressive Web App ausgebaut (Manifest, App-Icons in 192/512 px + maskable, iOS-Meta-Tags und sauber isolierter Service Worker).</span></div>
-<article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span><span class="bug-tag">PWA &amp; Offline-Test</span></div><div class="msg-body"><p>Der Service Worker nutzt eine <strong>Network-First-Strategie</strong> für die HTML-Seite (Updates kommen bei Netz sofort an, offline liefert er aus dem Cache) und begrenzt sich strikt auf die eigenen Assets, sodass keine Nachbar-Apps auf derselben Domain beeinflusst werden. Im Headless-Browser-Test mit echtem Offline-Modus verifiziert.</p></div></article>
+<div class="day-sep"><div class="day-pill">📅 15. Juli 2026</div><div class="day-sub">Umbau zur installierbaren Offline-PWA (Claude Code)</div></div>
+<article class="msg msg-user"><div class="msg-head"><span class="msg-who">👤 Jürgen</span><time class="msg-time">06:45</time></div><div class="msg-body"><p>kannst du dasselbe Setup auch für die beiden anderen Apps machen, Beat Detector und Ernährungs-Teller</p></div></article>
+<article class="msg msg-bot"><div class="msg-head"><span class="msg-who">✨ KI-Assistent</span><span class="bug-tag">PWA &amp; Offline-Test</span><time class="msg-time">06:54</time></div><div class="msg-body"><p>Beide Apps wurden als eigenständige, installierbare Offline-PWAs ausgebaut (Homescreen-Name „BPM“, eigene Equalizer-Icons in Bernstein auf dunklem Grau in 192/512 px + maskable, Manifest und iOS-Meta-Tags).</p><p><strong>Technisches Detail:</strong> Der Service Worker nutzt eine <strong>Network-First-Strategie</strong> für die HTML-Seite (Updates kommen bei Netz sofort an, offline liefert er aus dem Cache) und begrenzt sich strikt auf die eigenen Assets, damit andere Apps auf derselben Domain nicht beeinträchtigt werden.</p></div></article>
   </section>
 
   <footer>
